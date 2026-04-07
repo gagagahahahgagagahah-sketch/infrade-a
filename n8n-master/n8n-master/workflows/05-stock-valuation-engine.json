@@ -1,0 +1,18 @@
+{
+  "name": "05 - AI Stock Valuation Engine Institucional (ChatGPT + Gemini + Tiebreaker)",
+  "description": "Engine completo de análise de ações: lê tickers do Google Sheets, busca dados financeiros da Alpha Vantage (Balance Sheet, Income Statement, Cash Flow, Current Price, Profile), calcula F-Score de Piotroski (0-9), Graham Number, DCF Anchor, benchmarks de setor. Roda 2 LLMs em paralelo (ChatGPT BUY-side + Gemini SELL-side), detecta discordância e aciona Tiebreaker (Bull vs Bear). Enriquece com MA50/MA200/RSI14 e data de earnings. Envia alertas Telegram por stock. Detecta reversão de tese comparando com histórico.",
+  "patterns": ["análise de ações", "stock analysis", "valuation", "F-Score", "ROAS", "Alpha Vantage", "investimento", "portfolio", "sentiment de ações"],
+  "key_nodes": ["scheduleTrigger", "googleSheets (read tickers)", "splitInBatches (loop)", "httpRequest (Alpha Vantage x5)", "wait (rate limiting)", "code (financial calculations)", "merge (múltiplos)", "googleGemini", "openAi", "if (tiebreaker)", "telegram (alerts)", "code (tiebreaker logic)"],
+  "credentials_needed": ["Google Sheets OAuth2", "Alpha Vantage API Key", "OpenAI API", "Google Gemini API", "Telegram Bot"],
+  "flow": "Schedule → Read Sheets → Loop tickers → [Cache lookup || fetch APIs] → Clean financial → F-Score calculation → Merge with news (SeekingAlpha RSS) → ChatGPT + Gemini parallel → Detect tiebreaker → [Tiebreaker: Bull(ChatGPT) + Bear(Gemini)] → Merge results → Filter valid → Get Previous Verdict → Thesis Reversal detection → Alert Filter → MA50/MA200/RSI/Earnings enrichment → Above MA? → Telegram Alert || Watchlist → Write Sheets → Loop next",
+  "highlights": [
+    "Cache system para dados financeiros (evita re-fetch)",
+    "Dual LLM com lógica de concordância/discordância",
+    "Tiebreaker dinâmico: Bull analyst (ChatGPT) vs Bear analyst (Gemini)",
+    "Piotroski F-Score calculado do zero com dados brutos",
+    "Graham Number + DCF Anchor por setor",
+    "Rate limiting com Wait nodes entre chamadas Alpha Vantage",
+    "Thesis Reversal detection (BUY→SELL ou SELL→BUY)",
+    "Summary Telegram ao final do loop completo"
+  ]
+}

@@ -1,0 +1,58 @@
+version: '3.3'
+
+services:
+  evolution-api:
+    image: atendai/evolution-api:v2.2.0
+    container_name: evolution-api
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      - SERVER_URL=http://3.12.166.63:8080
+      - DOCKER_ENV=true
+      - LOG_LEVEL=ERROR,WARN,DEBUG,INFO,LOG,VERBOSE,DARK,FATAL
+      - DEL_INSTANCE=false
+      - AUTHENTICATION_TYPE=apikey
+      - AUTHENTICATION_API_KEY=solvex_master_secret_2026
+      - AUTHENTICATION_EXPOSE_IN_CONTACTS=true
+      - DATABASE_PROVIDER=postgresql
+      - DATABASE_CONNECTION_URI=postgresql://postgres:evolpassword@evolution-postgres:5432/evolution?schema=public
+      - DATABASE_CONNECTION_CLIENT_NAME=evolution_api
+      - REDIS_URI=redis://evolution-redis:6379 
+      - RABBITMQ_ENABLED=false
+      - WEBSOCKET_ENABLED=true
+      - WEBSOCKET_GLOBAL_EVENTS=false
+      - WA_BUSINESS_TOKEN_WEBHOOK=solvex_wa_webhook
+      - WA_BUSINESS_URL=https://graph.facebook.com
+      - WA_BUSINESS_VERSION=v20.0
+      - WA_BUSINESS_LANGUAGE=pt_BR
+    depends_on:
+      - evolution-postgres
+      - evolution-redis
+
+  evolution-postgres:
+    image: postgres:15-alpine
+    container_name: evolution-postgres
+    restart: always
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=evolpassword
+      - POSTGRES_DB=evolution
+    ports:
+      - "5433:5432"
+    volumes:
+      - evolution-db-data:/var/lib/postgresql/data
+
+  evolution-redis:
+    image: redis:7-alpine
+    container_name: evolution-redis
+    restart: always
+    command: redis-server --appendonly yes
+    ports:
+      - "6380:6379"
+    volumes:
+      - evolution-redis-data:/data
+
+volumes:
+  evolution-db-data:
+  evolution-redis-data:

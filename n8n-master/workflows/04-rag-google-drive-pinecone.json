@@ -1,0 +1,9 @@
+{
+  "name": "04 - RAG com Google Drive + Pinecone Vector Store",
+  "description": "Dois fluxos em um: (1) Indexação automática - quando arquivo é criado/atualizado no Google Drive, baixa, chunka com RecursiveCharacterTextSplitter, embeds com Google Gemini e insere no Pinecone. (2) Chat - quando mensagem recebida, AI Agent usa VectorStoreTool para buscar nos documentos e responde com contexto + memória de janela.",
+  "patterns": ["RAG", "chat com documentos", "base de conhecimento", "vector store", "embeddings", "pinecone", "Google Drive docs"],
+  "key_nodes": ["googleDriveTrigger (created + updated)", "googleDrive (download)", "vectorStorePinecone (insert + retrieve)", "embeddingsGoogleGemini", "documentDefaultDataLoader", "textSplitterRecursiveCharacterTextSplitter", "chatTrigger", "agent", "toolVectorStore", "memoryBufferWindow"],
+  "credentials_needed": ["Google Drive OAuth2", "Pinecone API", "Google Gemini API"],
+  "flow": "[INDEXING] googleDriveTrigger → Download → Pinecone insert (with embeddings + chunker + loader) | [CHAT] chatTrigger → AI Agent (Gemini + Window Memory + VectorStoreTool → Pinecone retrieve)",
+  "highlights": ["Dual workflow: indexação + consulta", "Auto-sync quando arquivo muda no Drive", "WindowBufferMemory para contexto de conversa", "Tool abstraction para vector search"]
+}

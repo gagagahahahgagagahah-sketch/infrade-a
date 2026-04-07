@@ -1,0 +1,9 @@
+{
+  "name": "03 - Conversion Rate Optimizer (CRO) de Landing Page",
+  "description": "Form recebe URL de landing page, scrapa o HTML com HTTP Request, envia para AI Agent com OpenAI o1 (reasoning alto) que age como especialista CRO. Retorna: roast detalhado da página + 10 recomendações ultra-personalizadas e criativas para aumentar conversão.",
+  "patterns": ["CRO", "landing page", "otimização de conversão", "roast de site", "melhorar site", "taxa de conversão"],
+  "key_nodes": ["formTrigger", "httpRequest (scrape)", "agent", "lmChatOpenAi (o1 reasoning high)"],
+  "credentials_needed": ["OpenAI API (modelo o1)"],
+  "flow": "formTrigger (URL) → httpRequest scrape → AI Agent (o1 high reasoning) → output",
+  "highlights": ["Usa modelo o1 com reasoningEffort: high para análise profunda", "Prompt detalhado com framework ROAST + RECOMMENDATIONS", "Regras específicas: criatividade top 0.1%, personalização total, nada genérico"]
+}

@@ -1,0 +1,149 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Sora:wght@300;400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 252 60% 3%;
+    --foreground: 210 40% 98%;
+
+    --card: 252 60% 5%;
+    --card-foreground: 210 40% 98%;
+
+    --popover: 252 60% 5%;
+    --popover-foreground: 210 40% 98%;
+
+    --primary: 263 70% 58%;
+    --primary-foreground: 210 40% 98%;
+
+    --secondary: 263 30% 15%;
+    --secondary-foreground: 210 40% 98%;
+
+    --muted: 263 20% 12%;
+    --muted-foreground: 215 16% 47%;
+
+    --accent: 263 40% 20%;
+    --accent-foreground: 210 40% 98%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 210 40% 98%;
+
+    --success: 160 84% 39%;
+    --success-foreground: 210 40% 98%;
+
+    --warning: 38 92% 50%;
+    --warning-foreground: 252 60% 3%;
+
+    --info: 217 91% 60%;
+    --info-foreground: 210 40% 98%;
+
+    --border: 263 40% 20%;
+    --input: 263 20% 12%;
+    --ring: 263 70% 58%;
+
+    --radius: 0.75rem;
+
+    --sidebar-background: 252 50% 4%;
+    --sidebar-foreground: 215 16% 60%;
+    --sidebar-primary: 263 70% 58%;
+    --sidebar-primary-foreground: 210 40% 98%;
+    --sidebar-accent: 263 40% 15%;
+    --sidebar-accent-foreground: 210 40% 98%;
+    --sidebar-border: 263 30% 15%;
+    --sidebar-ring: 263 70% 58%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Sora', sans-serif;
+  }
+
+  code, .font-mono {
+    font-family: 'DM Mono', monospace;
+  }
+}
+
+@layer components {
+  .solvex-card {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(139, 92, 246, 0.15);
+    border-radius: 16px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .solvex-card:hover {
+    border-color: rgba(139, 92, 246, 0.35);
+    box-shadow: 0 8px 32px rgba(139, 92, 246, 0.12);
+  }
+
+  .solvex-btn-primary {
+    background: linear-gradient(135deg, #7c3aed, #a855f7);
+    box-shadow: 0 0 20px rgba(124, 58, 237, 0.4);
+    border-radius: 10px;
+    color: white;
+    font-family: 'Sora', sans-serif;
+    font-weight: 600;
+    transition: all 0.2s;
+    padding: 10px 24px;
+    border: none;
+    cursor: pointer;
+  }
+
+  .solvex-btn-primary:hover {
+    box-shadow: 0 0 30px rgba(124, 58, 237, 0.65);
+    transform: translateY(-1px);
+  }
+
+  .solvex-btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .solvex-modal-overlay {
+    background: rgba(0, 0, 0, 0.75);
+    backdrop-filter: blur(8px);
+  }
+
+  .solvex-modal-card {
+    background: rgba(12, 8, 28, 0.99);
+    border: 1px solid rgba(139, 92, 246, 0.35);
+    box-shadow: 0 40px 80px rgba(0, 0, 0, 0.8);
+  }
+
+  .solvex-input {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(139, 92, 246, 0.2);
+    border-radius: 10px;
+    color: white;
+    padding: 10px 14px;
+    font-family: 'Sora', sans-serif;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .solvex-input:focus {
+    border-color: rgba(139, 92, 246, 0.5);
+  }
+
+  .solvex-input::placeholder {
+    color: rgba(255, 255, 255, 0.25);
+  }
+
+  .sidebar-item-active {
+    background: rgba(124, 58, 237, 0.18);
+    border: 1px solid rgba(124, 58, 237, 0.3);
+    box-shadow: 0 0 12px rgba(124, 58, 237, 0.15);
+    color: white;
+  }
+}

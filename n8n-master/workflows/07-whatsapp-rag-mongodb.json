@@ -1,0 +1,15 @@
+{
+  "name": "07 - WhatsApp Knowledge Base com MongoDB Vector + Multi-tipo de Mídia",
+  "description": "Bot WhatsApp completo com RAG: suporta texto, áudio (transcrição Whisper), imagem (visão GPT-4o-mini), e documentos (PDF, CSV, XLSX, XLS, JSON, HTML, TXT, RTF, XML, Calendar). Indexa Google Docs no MongoDB Atlas com embeddings OpenAI. AI Agent usa VectorStoreTool + memória por usuário (wa_id) para responder com contexto.",
+  "patterns": ["WhatsApp bot", "chatbot WhatsApp", "RAG WhatsApp", "knowledge base", "MongoDB vector", "multimidia", "suporte automatizado"],
+  "key_nodes": ["whatsAppTrigger", "switch (Route Types: text/audio/image/document)", "whatsApp (mediaUrlGet)", "httpRequest (download media)", "openAi (audio translate + image analyze)", "switch (Route Document Types: 11 tipos)", "extractFromFile (PDF/XLS/XLSX)", "agent", "lmChatOpenAi", "memoryBufferWindow (por wa_id)", "vectorStoreMongoDBAtlas", "embeddingsOpenAi", "whatsApp (send response)"],
+  "credentials_needed": ["WhatsApp Business API", "OpenAI API", "MongoDB Atlas", "Google Docs OAuth2"],
+  "flow": "[INDEXING] manualTrigger → Google Docs import → MongoDB insert (embeddings + chunker) | [CHAT] WhatsAppTrigger → Route by type → [text: direct] / [audio: download→Whisper] / [image: download→GPT-4o-mini vision] / [document: download→map mime→Route 11 types→extract] → Knowledge Base Agent (OpenAI + Memory + MongoDB tool) → WhatsApp send response",
+  "highlights": [
+    "Switch com 4 tipos de entrada (text/audio/image/document)",
+    "11 tipos de documento suportados com extração específica",
+    "Memória por usuário usando wa_id como session key",
+    "MongoDB Atlas Vector Search com índice customizado",
+    "Chunking com markdown splitter (3000 chars, 200 overlap)"
+  ]
+}

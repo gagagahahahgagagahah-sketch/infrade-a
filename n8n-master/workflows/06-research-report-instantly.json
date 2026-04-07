@@ -1,0 +1,14 @@
+{
+  "name": "06 - Research Report Generation + Distribuição via Instantly AI",
+  "description": "Gera relatório de pesquisa de mercado imobiliário automaticamente: Schedule Trigger → Exa AI cria task de pesquisa web → polling até completar → PandaDoc gera apresentação com template fixo → polling status → HTTP busca URL final → Slack para aprovação humana → Google Sheets busca lista de contatos → batch upload para Instantly AI (cold outreach) → rate limiting entre batches → atualiza status na planilha → agregação final → Slack notifica conclusão.",
+  "patterns": ["relatório de pesquisa", "research report", "cold outreach", "Instantly AI", "PandaDoc", "apresentação automática", "geração de relatório", "Exa AI"],
+  "key_nodes": ["scheduleTrigger", "exa (research createTask + getTask)", "if + wait (polling loop)", "httpRequest (PandaDoc)", "slack (approval + notification)", "googleSheets (contacts + status)", "splitInBatches", "httpRequest (Instantly)", "wait (rate limit)", "code (aggregate)"],
+  "credentials_needed": ["Exa AI API", "PandaDoc API", "Slack API", "Google Sheets OAuth2", "Instantly AI API"],
+  "flow": "Schedule → Exa create task → Get task → IF completed? (loop wait) → PandaDoc generate → Check status → IF ready? (loop wait) → HTTP fetch URL → Slack pending approval → Fetch contacts Sheets → Batch loop: [Prep data → Instantly add lead → Wait rate limit] → Update sheet status → Aggregate → Slack done",
+  "highlights": [
+    "Polling pattern com IF + Wait para tasks assíncronas",
+    "Human-in-the-loop via Slack antes de enviar",
+    "Batch processing com rate limiting para Instantly",
+    "Status tracking no Google Sheets"
+  ]
+}

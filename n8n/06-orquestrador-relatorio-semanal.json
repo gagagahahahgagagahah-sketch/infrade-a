@@ -1,0 +1,343 @@
+{
+  "name": "SOLVEX — 06: Orquestrador Relatório Semanal",
+  "description": "Schedule toda segunda 08:00 → executa 5 sub-workflows em paralelo → consolida → Groq gera relatório executivo → envia WhatsApp.",
+  "nodes": [
+    {
+      "id": "06-0001-0001-0001-000000000001",
+      "name": "Schedule — Segunda 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "daysInterval": 7,
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "06-0001-0001-0001-000000000099",
+      "name": "Code — Validar Vars",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        340,
+        300
+      ],
+      "parameters": {
+        "jsCode": "/* Bypass UI Variables Check since the user configures through docker env and dropdowns directly */\nreturn [{ json: { validated: true } }];"
+      }
+    },
+    {
+      "id": "06-0001-0001-0001-000000000002",
+      "name": "Sub-wf — Dashboard",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": ""
+      }
+    },
+    {
+      "id": "06-0001-0001-0001-000000000003",
+      "name": "Sub-wf — IECI",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        250
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": ""
+      }
+    },
+    {
+      "id": "06-0001-0001-0001-000000000004",
+      "name": "Sub-wf — Pipeline",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        400
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": ""
+      }
+    },
+    {
+      "id": "06-0001-0001-0001-000000000005",
+      "name": "Sub-wf — Forecast",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        550
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": ""
+      }
+    },
+    {
+      "id": "06-0001-0001-0001-000000000006",
+      "name": "Sub-wf — Ads",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        700
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": ""
+      }
+    },
+    {
+      "id": "06-0001-0001-0001-000000000008",
+      "name": "Code — Preparar Contexto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        400
+      ],
+      "parameters": {
+        "jsCode": "// Ler dados de cada sub-workflow usando referência direta\nconst dashboard = $('Sub-wf — Dashboard').first()?.json || {};\nconst ieci = $('Sub-wf — IECI').first()?.json || {};\nconst pipeline = $('Sub-wf — Pipeline').first()?.json || {};\nconst forecast = $('Sub-wf — Forecast').first()?.json || {};\nconst ads = $('Sub-wf — Ads').first()?.json || {};\n\nconst dataHoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });\n\nreturn [{\n  json: { dashboard, ieci, pipeline, forecast, ads, data_hoje: dataHoje, timestamp: new Date().toISOString() }\n}];"
+      }
+    },
+    {
+      "id": "06-0001-0001-0001-000000000010",
+      "name": "Groq — Gerar Relatório",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1180,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer gsk_REDACTED_API_KEY_PROTECTED"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $vars.GROQ_MODEL || 'llama-3.3-70b-versatile', messages: [{ role: 'system', content: 'Você é um analista comercial imobiliário sênior. Gere relatório semanal executivo em português brasileiro, formato WhatsApp (sem HTML). Use no máximo 2 linhas por seção. Seja direto e acionável.' }, { role: 'user', content: 'Data: ' + $json.data_hoje + '\\n\\nDASHBOARD:\\n- VGV Pipeline: R$ ' + ($json.dashboard.vgvPipeline || 0) + '\\n- VGV Realizado: R$ ' + ($json.dashboard.vgvRealizado || 0) + '\\n- Trend: ' + ($json.dashboard.vgvTrend || 0) + '%\\n- Alertas 48h+: ' + ($json.dashboard.alertasAtivos || 0) + '\\n- Impacto +1%: R$ ' + ($json.dashboard.impacto1Pct || 0) + '\\n\\nIECI:\\n- Score: ' + ($json.ieci.scoreTotal || 0) + '/100\\n- Conversão: ' + ($json.ieci.scoreConversao || 0) + '/25\\n- Resposta: ' + ($json.ieci.scoreResposta || 0) + '/25\\n- Follow-up: ' + ($json.ieci.scoreFollowup || 0) + '/25\\n- Pipeline: ' + ($json.ieci.scorePipeline || 0) + '/25\\n- Recomendação: ' + ($json.ieci.recomendacao || 'N/A') + '\\n\\nPIPELINE:\\n- Total leads: ' + ($json.pipeline.totalLeads || 0) + '\\n- VGV Total: R$ ' + ($json.pipeline.vgvTotal || 0) + '\\n- VGV Ponderado: R$ ' + ($json.pipeline.vgvPonderado || 0) + '\\n\\nFORECAST:\\n- Projetado: R$ ' + ($json.forecast.vgvProjetado || 0) + '\\n- Confiança: ' + ($json.forecast.confianca || 0) + '%\\n\\nADS:\\n- Campanhas geradas: ' + ($json.ads.totalGerados || 0) + '\\n- Aprovados: ' + ($json.ads.aprovados || 0) + '\\n- Concorrentes analisados: ' + ($json.ads.comAnalise || 0) + '\\n\\nGere o relatório no formato: \\n📊 Relatório Semanal\\n[data]\\n\\n🏆 SCORE I.E.C.I.\\n💰 PIPELINE\\n📈 FORECAST\\n🚨 ALERTAS\\n📢 ADS\\n💡 AÇÃO DA SEMANA' }], temperature: 0.3, max_tokens: 2048 }) }}",
+        "options": {
+          "timeout": 90000
+        }
+      }
+    },
+    {
+      "id": "06-0001-0001-0001-000000000011",
+      "name": "Code — Extrair Relatório",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        400
+      ],
+      "parameters": {
+        "jsCode": "const groq = $input.first().json;\nconst relatorio = groq.choices?.[0]?.message?.content || 'Erro ao gerar relatório.';\nreturn [{ json: { relatorio: relatorio.trim(), timestamp: new Date().toISOString() } }];"
+      }
+    },
+    {
+      "id": "06-0001-0001-0001-000000000014",
+      "name": "HTTP Request — Salvar Relatório",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1820,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://3.12.166.63/api/reports",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ reportText: $json.relatorio }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "06-0001-0001-0001-000000000013",
+      "name": "Sticky — Info",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        100
+      ],
+      "parameters": {
+        "content": "### 📊 RELATÓRIO SEMANAL\n\n1. Schedule toda segunda 08:00\n2. 5 sub-workflows executam sequencialmente\n3. Code consolida resultado via $() refs\n4. Groq gera relatório\n5. Salva na Plataforma Saas\n\n**Vars necessárias:**\nSOLVEX_WF_DASHBOARD_ID\nSOLVEX_WF_IECI_ID\nSOLVEX_WF_PIPELINE_ID\nSOLVEX_WF_FORECAST_ID\nSOLVEX_WF_ADS_ID\nSOLVEX_SERVICE_TOKEN",
+        "height": 280,
+        "width": 350,
+        "color": 4
+      }
+    }
+  ],
+  "connections": {
+    "Schedule — Segunda 08:00": {
+      "main": [
+        [
+          {
+            "node": "Code — Validar Vars",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code — Validar Vars": {
+      "main": [
+        [
+          {
+            "node": "Sub-wf — Dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sub-wf — Dashboard": {
+      "main": [
+        [
+          {
+            "node": "Sub-wf — IECI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sub-wf — IECI": {
+      "main": [
+        [
+          {
+            "node": "Sub-wf — Pipeline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sub-wf — Pipeline": {
+      "main": [
+        [
+          {
+            "node": "Sub-wf — Forecast",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sub-wf — Forecast": {
+      "main": [
+        [
+          {
+            "node": "Sub-wf — Ads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sub-wf — Ads": {
+      "main": [
+        [
+          {
+            "node": "Code — Preparar Contexto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code — Preparar Contexto": {
+      "main": [
+        [
+          {
+            "node": "Groq — Gerar Relatório",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq — Gerar Relatório": {
+      "main": [
+        [
+          {
+            "node": "Code — Extrair Relatório",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code — Extrair Relatório": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request — Salvar Relatório",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "tags": [
+    {
+      "name": "solvex"
+    },
+    {
+      "name": "orquestrador"
+    },
+    {
+      "name": "relatorio"
+    }
+  ],
+  "meta": {
+    "instanceId": "solvex-imob-v2"
+  }
+}

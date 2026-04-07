@@ -1,0 +1,42 @@
+module.exports = {
+  apps: [
+    {
+      name: 'solvex-api',
+      script: 'server.js',
+      cwd: '/home/ubuntu/solvex-api/.next/standalone',
+      instances: 1,
+      exec_mode: 'fork',
+      env_production: {
+        NODE_ENV: 'production',
+        PORT: 3000,
+      },
+      max_memory_restart: '1G',
+      error_file: '/home/ubuntu/logs/solvex-api-error.log',
+      out_file: '/home/ubuntu/logs/solvex-api-out.log',
+      merge_logs: true,
+      time: true,
+      autorestart: true,
+      max_restarts: 10,
+      restart_delay: 5000,
+    },
+    {
+      name: 'solvex-frontend',
+      script: 'npx',
+      args: 'serve -s dist -l 5173',
+      cwd: '/home/ubuntu/solvex-frontend',
+      instances: 1,
+      exec_mode: 'fork',
+      env_production: {
+        NODE_ENV: 'production',
+      },
+      max_memory_restart: '512M',
+      error_file: '/home/ubuntu/logs/solvex-frontend-error.log',
+      out_file: '/home/ubuntu/logs/solvex-frontend-out.log',
+      merge_logs: true,
+      time: true,
+      autorestart: true,
+      max_restarts: 10,
+      restart_delay: 5000,
+    },
+  ],
+}

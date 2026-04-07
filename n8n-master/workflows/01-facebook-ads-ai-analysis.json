@@ -1,0 +1,9 @@
+{
+  "name": "01 - Facebook Ads AI Analysis + Google Sheets",
+  "description": "Busca dados de ads do Facebook (últimos 28 dias), calcula KPIs por criativo, gera benchmarks da conta, envia para LLM (Gemini) que categoriza cada ad como HELL YES / YES / MAYBE / NOT REALLY / WE WASTED MONEY, e salva tudo no Google Sheets.",
+  "patterns": ["facebook ads", "meta ads", "análise de anúncios", "ROAS", "media buyer", "performance de campanha"],
+  "key_nodes": ["httpRequest (Facebook Graph API)", "code (agregação/KPI)", "filter", "sort", "merge", "chainLlm", "outputParserStructured", "googleSheets", "splitOut"],
+  "credentials_needed": ["Facebook long-term token (NocoDB)", "Google Sheets OAuth2", "Google Gemini API"],
+  "flow": "manualTrigger → NocoDB (token) → IF refresh? → HTTP Facebook API → Code (parse) → Filter OUTCOME_SALES → parallel: [Code agregação + Code benchmark] → Merge → Stringify → chainLlm Gemini → Split → Google Sheets update",
+  "file": "workflows/01-facebook-ads-ai-analysis-full.json"
+}

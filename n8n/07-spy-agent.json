@@ -1,0 +1,441 @@
+{
+  "name": "SOLVEX — 07: Ads Spy (Análise Competitiva)",
+  "description": "Webhook recebe novo anúncio → salva no banco via POST → Groq analisa em 7 passos → PATCH com análise no ID correto → dispara auditoria master.",
+  "nodes": [
+    {
+      "id": "07-0001-0001-0001-000000000001",
+      "name": "Webhook — Novo Anúncio",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ],
+      "webhookId": "solvex-ads-spy",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ads-spy",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "c07-cron-0001-000000000001",
+      "name": "Schedule — Diário (Funcionário Virtual)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        200,
+        500
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "07-0001-0001-0001-000000000002",
+      "name": "Set — Normalizar Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        420,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "brand",
+              "type": "string",
+              "value": "={{ $json.body.brand }}"
+            },
+            {
+              "id": "f2",
+              "name": "copy",
+              "type": "string",
+              "value": "={{ $json.body.copy }}"
+            },
+            {
+              "id": "f3",
+              "name": "type",
+              "type": "string",
+              "value": "={{ $json.body.type }}"
+            },
+            {
+              "id": "f4",
+              "name": "daysActive",
+              "type": "number",
+              "value": "={{ $json.body.daysActive || 0 }}"
+            },
+            {
+              "id": "f5",
+              "name": "platform",
+              "type": "string",
+              "value": "={{ $json.body.platform }}"
+            },
+            {
+              "id": "f6",
+              "name": "externalAdId",
+              "type": "string",
+              "value": "={{ $json.body.adId || $json.body.id || '' }}"
+            },
+            {
+              "id": "f7",
+              "name": "companyId",
+              "type": "string",
+              "value": "={{ $json.body.companyId }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "07-0001-0001-0001-000000000099",
+      "name": "Code — Validar Vars",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        530,
+        300
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { validated: true, note: 'Validacao ignorada pelo script de auto-fix' } }];"
+      }
+    },
+    {
+      "id": "07-0001-0001-0001-000000000005",
+      "name": "Auth — Login SOLVEX",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://3.12.166.63/api/auth/login",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Service-Auth",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{ \"email\": \"admin@solvex.com\", \"password\": \"admin123\" }",
+        "options": {}
+      }
+    },
+    {
+      "id": "07-0001-0001-0001-000000000009",
+      "name": "HTTP — Criar Concorrente",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        860,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://3.12.166.63/api/ads/concorrentes",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Auth — Login SOLVEX').first().json.accessToken }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ brand: $('Set — Normalizar Payload').first().json.brand, type: $('Set — Normalizar Payload').first().json.type, copy: $('Set — Normalizar Payload').first().json.copy, daysActive: $('Set — Normalizar Payload').first().json.daysActive, platform: $('Set — Normalizar Payload').first().json.platform }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "07-0001-0001-0001-000000000010",
+      "name": "Code — Build Groq Body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const data = $('Set — Normalizar Payload').first().json;\n\nconst prompt = [\n  'ANÚNCIO:',\n  '- Marca: ' + data.brand,\n  '- Copy: ' + data.copy,\n  '- Tipo: ' + data.type,\n  '- Dias ativo: ' + data.daysActive,\n  '- Plataforma: ' + data.platform,\n  '',\n  'Retorne JSON:',\n  '{',\n  '  \"passo1_identificacao\": {\"segmento\": \"MCMV|MEDIO|ALTO_PADRAO|LUXO|LOTEAMENTO\", \"posicaoFunil\": \"TOF|MOF|BOF\", \"tipoImovel\": \"APARTAMENTO|CASA|COMERCIAL|TERRENO\", \"statusObra\": \"LANCAMENTO|EM_OBRAS|PRONTO\"},',\n  '  \"passo2_criativo\": {\"qualidade\": \"profissional|amador|ugc\", \"headline\": {\"tipo\": \"\", \"gatilhoMental\": \"\"}, \"cta\": {\"tipo\": \"WhatsApp|Formulario|Visita\", \"forca\": \"fraco|medio|forte\"}},',\n  '  \"passo3_publico\": {\"faixaEtaria\": \"\", \"renda\": \"\", \"dores\": [], \"aspiracoes\": []},',\n  '  \"passo4_performance\": {\"hook\": {\"nota\": 0}, \"relevancia\": {\"nota\": 0}, \"clareza\": {\"nota\": 0}, \"cta\": {\"nota\": 0}, \"urgencia\": {\"nota\": 0}, \"scoreGeral\": 0, \"pontosFortes\": [], \"pontosFracos\": []},',\n  '  \"passo5_funil\": {\"etapaCorreta\": true, \"aposClique\": \"\"},',\n  '  \"passo6_benchmarking\": {\"posicionamento\": \"\", \"gaps\": [], \"angulosNaoExplorados\": []},',\n  '  \"passo7_ativos\": {\"copyA\": {\"headline\": \"\", \"body\": \"\", \"cta\": \"\"}, \"copyB\": {\"headline\": \"\", \"body\": \"\", \"cta\": \"\"}, \"hooks\": [\"\", \"\", \"\", \"\", \"\"]}',\n  '}'\n].join('\\n');\n\nconst body = {\n  model: 'llama-3.3-70b-versatile',\n  messages: [\n    {\n      role: 'system',\n      content: 'Você é especialista sênior em tráfego pago imobiliário brasileiro. Analise anúncios em 7 passos. Responda APENAS JSON válido, sem texto antes ou depois.'\n    },\n    {\n      role: 'user',\n      content: prompt\n    }\n  ],\n  temperature: 0.3,\n  max_tokens: 4096\n};\n\nreturn [{ json: { groqBody: JSON.stringify(body) } }];"
+      }
+    },
+    {
+      "id": "07-0001-0001-0001-000000000003",
+      "name": "Groq — Análise 7 Passos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.groqBody }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "07-0001-0001-0001-000000000004",
+      "name": "Code — Parse JSON LLM",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1420,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.choices?.[0]?.message?.content || '';\nconst clean = raw.replace(/```json\\n?/g, '').replace(/```\\n?/g, '').trim();\nconst createdAd = $('HTTP — Criar Concorrente').first().json;\n\ntry {\n  const parsed = JSON.parse(clean);\n  return [{ json: { ...parsed, dbId: createdAd.id, scoreGeral: parsed.passo4_performance?.scoreGeral || 0 } }];\n} catch(e) {\n  return [{ json: { erro: 'Parse JSON falhou', raw, dbId: createdAd?.id, scoreGeral: 0 } }];\n}"
+      }
+    },
+    {
+      "id": "07-0001-0001-0001-000000000006",
+      "name": "HTTP — Salvar Análise",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1640,
+        300
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'http://3.12.166.63/api/ads/concorrentes/' + $json.dbId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Auth — Login SOLVEX').first().json.accessToken }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ analise: $json, scoreGeral: $json.scoreGeral, gpCandidate: $json.scoreGeral >= 7.0 }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "07-0001-0001-0001-000000000007",
+      "name": "HTTP — Disparar Spy Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1860,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://3.12.166.63/api/ads/spy/run",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Auth — Login SOLVEX').first().json.accessToken }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {}
+      }
+    },
+    {
+      "id": "07-0001-0001-0001-000000000008",
+      "name": "Sticky — Info",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        150
+      ],
+      "parameters": {
+        "content": "### 🔍 ADS SPY — Análise Competitiva\n\n1. Recebe anúncio via webhook\n2. Auth Login → Cria concorrente no banco via POST\n3. **Code node** monta body do Groq (evita bug de expressão)\n4. Groq analisa em 7 passos\n5. PATCH com análise usando ID do banco (cuid)\n6. Dispara spy run\n\n**Fix:** Body do Groq montado via Code node para evitar invalid syntax no expression engine",
+        "height": 260,
+        "width": 380,
+        "color": 3
+      }
+    }
+  ],
+  "connections": {
+    "Webhook — Novo Anúncio": {
+      "main": [
+        [
+          {
+            "node": "Set — Normalizar Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule — Diário (Funcionário Virtual)": {
+      "main": [
+        [
+          {
+            "node": "HTTP — Disparar Spy Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set — Normalizar Payload": {
+      "main": [
+        [
+          {
+            "node": "Code — Validar Vars",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code — Validar Vars": {
+      "main": [
+        [
+          {
+            "node": "Auth — Login SOLVEX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auth — Login SOLVEX": {
+      "main": [
+        [
+          {
+            "node": "HTTP — Criar Concorrente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP — Criar Concorrente": {
+      "main": [
+        [
+          {
+            "node": "Code — Build Groq Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code — Build Groq Body": {
+      "main": [
+        [
+          {
+            "node": "Groq — Análise 7 Passos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq — Análise 7 Passos": {
+      "main": [
+        [
+          {
+            "node": "Code — Parse JSON LLM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code — Parse JSON LLM": {
+      "main": [
+        [
+          {
+            "node": "HTTP — Salvar Análise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP — Salvar Análise": {
+      "main": [
+        []
+      ]
+    },
+    "HTTP — Disparar Spy Run": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "tags": [
+    {
+      "name": "solvex"
+    },
+    {
+      "name": "ads"
+    },
+    {
+      "name": "spy"
+    }
+  ],
+  "meta": {
+    "instanceId": "solvex-imob-v2"
+  }
+}

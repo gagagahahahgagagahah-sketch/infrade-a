@@ -1,0 +1,9 @@
+{
+  "name": "02 - Gerar Vídeos Virais com VEO3 + NanoBanana + Blotato",
+  "description": "Recebe imagem + ideia pelo Telegram, analisa a imagem com OpenAI Vision (YAML), gera prompt de imagem UGC realista com AI Agent, edita a imagem com NanoBanana (fal.ai), gera vídeo com VEO3 via Kie.ai, reescreve caption com GPT-4o, e publica simultaneamente em 9 redes sociais (TikTok, Instagram, Facebook, LinkedIn, Twitter, YouTube, Threads, Bluesky, Pinterest) via Blotato.",
+  "patterns": ["gerar vídeo", "viral", "redes sociais", "publicar em todas as redes", "content creator", "UGC", "VEO3", "NanoBanana", "Blotato"],
+  "key_nodes": ["telegramTrigger", "telegram", "httpRequest (VEO3/NanoBanana APIs)", "openAi (vision + rewrite)", "agent", "wait", "googleSheets", "googleDrive", "blotato (9x)", "merge (9 inputs)"],
+  "credentials_needed": ["Telegram Bot API", "OpenAI API", "Kie.ai API Key (Header)", "NanoBanana/fal.ai API Key (Header)", "Blotato API", "Google Sheets OAuth2", "Google Drive OAuth2"],
+  "flow": "telegramTrigger → [Download image + Get file URL] → parallel: [Upload Drive + Log Sheets] + [OpenAI Vision analyze] → Update Sheets description → Generate Image Prompt (AI Agent) → NanoBanana edit image → Wait → Download edited image → Read Sheets config → Set Master Prompt → AI Agent video script → Format Prompt → VEO3 generate → Wait → Download video → GPT-4o rewrite caption → Save Sheets → Send Telegram → Upload Blotato → 9x parallel social posts → Merge → Update status DONE → Telegram notification",
+  "file": "workflows/02-viral-video-veo3-blotato.json"
+}
