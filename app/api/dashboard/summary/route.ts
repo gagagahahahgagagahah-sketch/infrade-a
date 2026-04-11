@@ -10,65 +10,101 @@ export async function GET(req: NextRequest) {
 
     const now = new Date()
     const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000)
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
 
-    const [totalLeads, leadsHoje, leadsGanhos, allLeads, messagesHoje, messagesTotal] = await Promise.all([
-      prisma.lead.count({ where: { companyId: auth.companyId, archived: false } }),
-      prisma.lead.count({ where: { companyId: auth.companyId, createdAt: { gte: startOfDay } } }),
-      prisma.lead.count({ where: { companyId: auth.companyId, archived: false, stage: 'GANHO' } }),
-      prisma.lead.findMany({
-        where: { companyId: auth.companyId, archived: false },
-        select: { stage: true, vgvPotencial: true, createdAt: true },
+    const cid = auth.companyId
+
+    // ── All counts + aggregations via DB (no full table scan) ────────────────
+    const [
+      totalLeads,
+      leadsHoje,
+      leadsGanhos,
+      vgvAgg,
+      vgvRealizadoAgg,
+      alertasCount,
+      messagesHoje,
+      messagesTotal,
+      tendenciaRaw,
+    ] = await Promise.all([
+      // 1. Total leads activos
+      prisma.lead.count({ where: { companyId: cid, archived: false } }),
+
+      // 2. Leads criados hoje
+      prisma.lead.count({ where: { companyId: cid, createdAt: { gte: startOfDay } } }),
+
+      // 3. Leads ganhos
+      prisma.lead.count({ where: { companyId: cid, archived: false, stage: 'GANHO' } }),
+
+      // 4. VGV pipeline (não ganhos, não perdidos)
+      prisma.lead.aggregate({
+        _sum: { vgvPotencial: true },
+        where: {
+          companyId: cid,
+          archived: false,
+          stage: { notIn: ['GANHO', 'PERDIDO'] },
+        },
       }),
+
+      // 5. VGV realizado
+      prisma.lead.aggregate({
+        _sum: { vgvPotencial: true },
+        where: { companyId: cid, archived: false, stage: 'GANHO' },
+      }),
+
+      // 6. Alertas: leads ativos sem contato há mais de 24h
+      prisma.lead.count({
+        where: {
+          companyId: cid,
+          archived: false,
+          stage: { notIn: ['GANHO', 'PERDIDO'] },
+          createdAt: { lt: oneDayAgo },
+        },
+      }),
+
+      // 7. Mensagens hoje
       prisma.message.count({
-        where: { lead: { companyId: auth.companyId }, createdAt: { gte: startOfDay } },
+        where: { lead: { companyId: cid }, createdAt: { gte: startOfDay } },
       }),
-      prisma.message.count({
-        where: { lead: { companyId: auth.companyId } },
-      }),
+
+      // 8. Mensagens total
+      prisma.message.count({ where: { lead: { companyId: cid } } }),
+
+      // 9. Tendência 30d — agrupado por data via raw query
+      prisma.$queryRaw<{ date: string; leads: bigint }[]>`
+        SELECT DATE("createdAt")::text AS date, COUNT(*)::bigint AS leads
+        FROM "Lead"
+        WHERE "companyId" = ${cid}
+          AND "archived" = false
+          AND "createdAt" >= ${thirtyDaysAgo}
+        GROUP BY DATE("createdAt")
+        ORDER BY DATE("createdAt")
+      `,
     ])
 
-    // VGV Pipeline (leads ativos)
-    const vgvPipeline = allLeads
-      .filter(l => !['GANHO', 'PERDIDO'].includes(l.stage))
-      .reduce((sum, l) => sum + (Number(l.vgvPotencial) || 0), 0)
-
-    // VGV Realizado (leads ganhos)
-    const vgvRealizado = allLeads
-      .filter(l => l.stage === 'GANHO')
-      .reduce((sum, l) => sum + (Number(l.vgvPotencial) || 0), 0)
-
-    // Taxa de conversão
-    const taxaConversao = totalLeads > 0 ? (leadsGanhos / totalLeads) * 100 : 0
-
-    // Impacto IA (% de leads que receberam resposta da IA)
-    const impactoIA = messagesTotal > 0 ? Math.min(100, Math.round((messagesHoje / Math.max(1, totalLeads)) * 100)) : 0
-
-    // Alertas ativos (leads sem contato há mais de 24h)
-    const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000)
-    const alertasAtivos = allLeads.filter(l => {
-      return !['GANHO', 'PERDIDO'].includes(l.stage) && l.createdAt < oneDayAgo
-    }).length
-
-    // Tendência 30 dias
+    // ── Build 30-day array with zeros for missing days ────────────────────────
+    const tendenciaMap = new Map(tendenciaRaw.map(r => [r.date, Number(r.leads)]))
     const tendencia30d: { date: string; leads: number }[] = []
     for (let i = 29; i >= 0; i--) {
-      const date = new Date(now.getTime() - i * 24 * 60 * 60 * 1000)
-      const dateStr = date.toISOString().split('T')[0]
-      const count = allLeads.filter(l => {
-        const leadDate = l.createdAt.toISOString().split('T')[0]
-        return leadDate === dateStr
-      }).length
-      tendencia30d.push({ date: dateStr, leads: count })
+      const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000)
+      const dateStr = d.toISOString().split('T')[0]
+      tendencia30d.push({ date: dateStr, leads: tendenciaMap.get(dateStr) ?? 0 })
     }
 
-    // Alertas
+    // ── Derived metrics ───────────────────────────────────────────────────────
+    const vgvPipeline = Math.round(Number(vgvAgg._sum.vgvPotencial ?? 0))
+    const vgvRealizado = Math.round(Number(vgvRealizadoAgg._sum.vgvPotencial ?? 0))
+    const taxaConversao = totalLeads > 0 ? (leadsGanhos / totalLeads) * 100 : 0
+    const impactoIA = messagesTotal > 0
+      ? Math.min(100, Math.round((messagesHoje / Math.max(1, totalLeads)) * 100))
+      : 0
+
     const alertas: { id: string; message: string; urgency: string }[] = []
-    if (alertasAtivos > 0) {
+    if (alertasCount > 0) {
       alertas.push({
         id: 'alert-leads-sem-contato',
-        message: `${alertasAtivos} lead(s) sem contato há mais de 24h`,
-        urgency: alertasAtivos > 10 ? 'HIGH' : 'MEDIUM',
+        message: `${alertasCount} lead(s) sem contato há mais de 24h`,
+        urgency: alertasCount > 10 ? 'HIGH' : 'MEDIUM',
       })
     }
     if (taxaConversao < 5 && totalLeads > 5) {
@@ -79,17 +115,20 @@ export async function GET(req: NextRequest) {
       })
     }
 
-    return NextResponse.json({
-      totalLeads,
-      leadsHoje,
-      taxaConversao: Math.round(taxaConversao * 10) / 10,
-      vgvPipeline: Math.round(vgvPipeline),
-      vgvRealizado: Math.round(vgvRealizado),
-      impactoIA,
-      alertasAtivos,
-      tendencia30d,
-      alertas,
-    }, { headers: corsHeaders(req.headers.get('origin')) })
+    return NextResponse.json(
+      {
+        totalLeads,
+        leadsHoje,
+        taxaConversao: Math.round(taxaConversao * 10) / 10,
+        vgvPipeline,
+        vgvRealizado,
+        impactoIA,
+        alertasAtivos: alertasCount,
+        tendencia30d,
+        alertas,
+      },
+      { headers: corsHeaders(req.headers.get('origin')) }
+    )
   } catch (error) {
     console.error('Dashboard summary error:', error)
     return NextResponse.json(

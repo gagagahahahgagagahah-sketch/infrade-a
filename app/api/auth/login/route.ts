@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
           companyId: user.companyId,
           firstAccess: user.firstAccess,
         },
-        accessToken,
+        // accessToken is set as HttpOnly cookie — NOT returned in body to prevent XSS theft
       },
       { headers: corsHeaders(req.headers.get('origin')) }
     )

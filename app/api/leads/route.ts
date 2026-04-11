@@ -82,6 +82,15 @@ const createLeadSchema = z.object({
   vgvPotencial: z.number().optional(),
   propertyId: z.string().optional(),
   notes: z.string().optional(),
+  // UTM attribution fields
+  utmSource: z.string().max(255).optional(),
+  utmMedium: z.string().max(255).optional(),
+  utmCampaign: z.string().max(255).optional(),
+  utmTerm: z.string().max(255).optional(),
+  utmContent: z.string().max(255).optional(),
+  fbclid: z.string().max(512).optional(),
+  gclid: z.string().max(512).optional(),
+  landingPage: z.string().url().max(2048).optional(),
 })
 
 export async function POST(req: NextRequest) {
@@ -130,6 +139,14 @@ export async function POST(req: NextRequest) {
         propertyId: data.propertyId,
         notes: data.notes,
         lastContactAt: new Date(),
+        utmSource: data.utmSource,
+        utmMedium: data.utmMedium,
+        utmCampaign: data.utmCampaign,
+        utmTerm: data.utmTerm,
+        utmContent: data.utmContent,
+        fbclid: data.fbclid,
+        gclid: data.gclid,
+        landingPage: data.landingPage,
       },
     })
 

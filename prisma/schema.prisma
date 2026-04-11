@@ -141,7 +141,8 @@ model Company {
   auditLogs          AuditLog[]
   serviceTokens      ServiceToken[]
   workflowExecutions WorkflowExecution[]
-  reports       WeeklyReport[]
+  reports            WeeklyReport[]
+  campaigns          Campaign[]
 }
 
 model WeeklyReport {
@@ -150,6 +151,25 @@ model WeeklyReport {
   company     Company  @relation(fields: [companyId], references: [id])
   reportText  String   @db.Text
   createdAt   DateTime @default(now())
+}
+
+// ── UTMify Campaign model ─────────────────────────────────────────────────────
+model Campaign {
+  id           String   @id @default(cuid())
+  companyId    String
+  name         String
+  utmCampaign  String   // matches Lead.utmCampaign for attribution
+  totalSpend   Decimal  @default(0) @db.Decimal(15, 2)
+  startDate    DateTime?
+  endDate      DateTime?
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, utmCampaign])
+  @@index([companyId])
 }
 
 model User {
@@ -190,6 +210,16 @@ model Lead {
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
+  // ── UTM attribution ──────────────────────────────────────────────────────
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  utmTerm     String?
+  utmContent  String?
+  fbclid      String?
+  gclid       String?
+  landingPage String?
+
   company  Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
   user     User?     @relation(fields: [assignedTo], references: [id])
   property Property? @relation(fields: [propertyId], references: [id])
@@ -198,6 +228,7 @@ model Lead {
   @@index([companyId])
   @@index([companyId, stage])
   @@index([companyId, temperature])
+  @@index([companyId, utmCampaign])
   @@index([phone])
 }
 

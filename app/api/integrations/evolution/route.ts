@@ -10,7 +10,13 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const apiUrl = process.env.EVOLUTION_API_URL || 'http://localhost:8080';
-    const apiKey = process.env.EVOLUTION_GLOBAL_APIKEY || 'solvex_master_secret_2026';
+    const apiKey = process.env.EVOLUTION_GLOBAL_APIKEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: 'EVOLUTION_GLOBAL_APIKEY não configurada' },
+        { status: 503, headers: corsHeaders(req.headers.get('origin')) }
+      );
+    }
 
     const instanceName = `solvex_company_${auth.companyId}`;
 

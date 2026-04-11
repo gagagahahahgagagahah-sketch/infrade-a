@@ -23,7 +23,6 @@ echo "=========================================="
 # Verificar se a chave existe
 if [ ! -f "$SCRIPT_DIR/$KEY_FILE" ] && [ ! -f "$HOME/.ssh/$KEY_FILE" ] && [ ! -f "$SCRIPT_DIR/../$KEY_FILE" ]; then
     echo "ERRO: Chave $KEY_FILE não encontrada!"
-    echo "Coloque a chave em: $SCRIPT_DIR/$KEY_FILE"
     exit 1
 fi
 
@@ -36,8 +35,9 @@ else
     KEY_PATH="$SCRIPT_DIR/../$KEY_FILE"
 fi
 
-SSH_CMD="ssh -i $KEY_PATH -o StrictHostKeyChecking=no $EC2_USER@$EC2_IP"
-SCP_CMD="scp -i $KEY_PATH -o StrictHostKeyChecking=no"
+# StrictHostKeyChecking=accept-new: aceita host novo mas bloqueia chave mudada (MITM safe)
+SSH_CMD="ssh -i $KEY_PATH -o StrictHostKeyChecking=accept-new $EC2_USER@$EC2_IP"
+SCP_CMD="scp -i $KEY_PATH -o StrictHostKeyChecking=accept-new"
 
 echo ""
 echo "[1/6] Fazendo build do backend localmente..."
@@ -56,7 +56,6 @@ echo ""
 echo "[3/6] Enviando backend para EC2..."
 cd "$PROJECT_DIR"
 
-# Criar tarball do backend (excluindo node_modules, .next/cache, frontend)
 tar --exclude='node_modules' \
     --exclude='.next/cache' \
     --exclude='solvex-imob-flow-main' \
@@ -75,14 +74,12 @@ tar -xzf /tmp/solvex-api.tar.gz -C /home/ubuntu/solvex-api
 rm /tmp/solvex-api.tar.gz
 npm install --production
 npx prisma generate
-cd /home/ubuntu
 REMOTE_SCRIPT
 
 echo ""
 echo "[4/6] Enviando frontend para EC2..."
 cd "$PROJECT_DIR/solvex-imob-flow-main"
 
-# Criar tarball do frontend build
 tar -czf /tmp/solvex-frontend.tar.gz dist/
 
 $SCP_CMD /tmp/solvex-frontend.tar.gz $EC2_USER@$EC2_IP:/tmp/
@@ -110,18 +107,36 @@ rm /tmp/solvex-nginx.conf
 REMOTE_SCRIPT
 
 echo ""
-echo "[6/6] Iniciando aplicações com PM2..."
+echo "[6/6] Migrando banco e iniciando aplicações com PM2..."
 $SCP_CMD "$SCRIPT_DIR/ecosystem.config.js" $EC2_USER@$EC2_IP:/tmp/
 
 $SSH_CMD << 'REMOTE_SCRIPT'
-# Copiar .env se não existir
+set -e
+
+# Verificar .env
 if [ ! -f /home/ubuntu/solvex-api/.env ]; then
-    echo "AVISO: .env não existe no servidor. Copie manualmente!"
+    echo "ERRO: .env não existe no servidor. Copie manualmente antes do deploy!"
+    exit 1
 fi
 
-# Sincronizar schema com banco
 cd /home/ubuntu/solvex-api
-npx prisma db push
+
+# Backup do banco antes de migrar
+echo "Fazendo backup do banco antes da migração..."
+TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+DB_URL=$(grep DATABASE_URL .env | cut -d= -f2-)
+# Backup via pg_dump se disponível (falha silenciosa se não disponível)
+if command -v pg_dump &>/dev/null && [ -n "$DB_URL" ]; then
+    pg_dump "$DB_URL" > "/tmp/solvex_backup_${TIMESTAMP}.sql" 2>/dev/null && \
+        echo "Backup salvo em /tmp/solvex_backup_${TIMESTAMP}.sql" || \
+        echo "AVISO: backup pg_dump falhou — continuando sem backup local"
+else
+    echo "AVISO: pg_dump não disponível — backup pulado"
+fi
+
+# Aplicar migrations versionadas (NUNCA db push em produção)
+echo "Aplicando migrations..."
+npx prisma migrate deploy
 
 # Iniciar com PM2
 cp /tmp/ecosystem.config.js /home/ubuntu/ecosystem.config.js
@@ -139,7 +154,7 @@ echo ""
 echo "=========================================="
 echo "  Deploy concluído!"
 echo "=========================================="
-echo "  Frontend: http://$EC2_IP"
-echo "  API:      http://$EC2_IP/api/health"
+echo "  Frontend: https://$EC2_IP"
+echo "  API:      https://$EC2_IP/api/health"
 echo "  PM2:      ssh -i $KEY_PATH $EC2_USER@$EC2_IP 'pm2 status'"
 echo "=========================================="
