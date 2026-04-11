@@ -30,8 +30,17 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files — NUNCA commitar credenciais reais
+.env
+.env.*
 .env*
+**/.env
+**/.env.*
+**/.env*
+# específicos do projeto
+.env_aws
+app/infra/.env.production
+app/infra/.env.staging
 
 # vercel
 .vercel

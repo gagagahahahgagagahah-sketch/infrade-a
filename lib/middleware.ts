@@ -59,17 +59,18 @@ export function requireRole(minRole: 'AGENT' | 'ADMIN' | 'SUPER_ADMIN') {
 }
 
 export function setCookies(res: NextResponse, token: string, refreshToken: string): NextResponse {
+  const isProd = process.env.NODE_ENV === 'production'
   res.cookies.set('solvex_token', token, {
     httpOnly: true,
-    secure: false, // process.env.NODE_ENV === 'production' exige HTTPS, removendo para rodar sobre HTTP AWS
-    sameSite: 'lax',
-    maxAge: 60 * 60 * 24,
+    secure: isProd,
+    sameSite: isProd ? 'strict' : 'lax',
+    maxAge: 60 * 60, // 1h — matches access token lifetime
     path: '/',
   })
   res.cookies.set('solvex_refresh', refreshToken, {
     httpOnly: true,
-    secure: false, // idem
-    sameSite: 'lax',
+    secure: isProd,
+    sameSite: isProd ? 'strict' : 'lax',
     maxAge: 60 * 60 * 24 * 30,
     path: '/',
   })

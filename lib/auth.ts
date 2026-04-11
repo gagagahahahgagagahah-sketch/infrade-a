@@ -18,7 +18,7 @@ export interface TokenPayload {
 
 export function generateToken(payload: TokenPayload): string {
   return jwt.sign(payload, JWT_SECRET, {
-    expiresIn: '24h',
+    expiresIn: '1h',
     issuer: JWT_ISSUER,
   })
 }
